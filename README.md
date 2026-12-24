@@ -6,6 +6,8 @@
 
 RailSmart DelayNet predicts **how many minutes late an Indian train will be at its next station**. It uses a small neural network (ANN) written in PyTorch, and a web page where you can try it. It is the neural-network companion to [RailSmart](https://github.com/MaulikSavaliya27/RailSmart), which predicts travel time with classical machine learning.
 
+**Try it live:** [huggingface.co/spaces/MaulikS27/RailSmart-DelayNet](https://huggingface.co/spaces/MaulikS27/RailSmart-DelayNet)
+
 ![The RailSmart DelayNet web page](images/web_page.png)
 
 ## Results at a glance
@@ -34,6 +36,7 @@ RailSmart-DelayNet/
 ├── images/                         # charts
 ├── index.html                      # the web page
 ├── web/                            # its style, code and model weights
+├── deploy_to_hf.py                 # puts the page online on Hugging Face
 ├── make_sample.py                  # how the sample was made (optional)
 └── requirements.txt
 ```
@@ -116,13 +119,21 @@ ANN-Regularised and ANN-Deep are almost equal, so a bigger network does not real
 
 Notebook 3 saves the weights of the network to `web/data.js`. The page does the same calculation as PyTorch in a few lines of JavaScript, so it predicts instantly in the browser.
 
-To put it online for free, push the repo to GitHub, then go to **Settings → Pages** and choose the `main` branch and the `/ (root)` folder.
+The page is online as a free Hugging Face Space. To update it after running notebook 3, log in once with `hf auth login`, then run:
+
+```bash
+python deploy_to_hf.py
+```
 
 ## Limitations
 
 - The model cannot foresee sudden problems such as fog, accidents or signal failures. These cause its biggest errors.
 - About 25% of the rows have an unknown zone, because those stations are not in the zone file.
 - Garib Rath, Shatabdi and Rajdhani trains have few examples in the sample.
+
+## Team
+
+Made by **Maulik**, **Sakshi** and **Shounak** at C-DAC Kharghar.
 
 ## Data credit
 

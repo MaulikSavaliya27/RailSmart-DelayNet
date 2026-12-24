@@ -1,0 +1,16 @@
+# Made by notebook 1, so it does not need to be in the repo
+data/clean_data.csv
+
+# The full 2.3 GB data file is too large for GitHub
+indian_railways_delays.csv
+
+# Python and Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Editor and system files
+.vscode/
+.DS_Store
+Thumbs.db

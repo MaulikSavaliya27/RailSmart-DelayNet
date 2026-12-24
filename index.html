@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RailSmart DelayNet: train delays</title>
+  <meta name="description" content="Predict how late an Indian train will be at its next station, with a small neural network that runs in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Khand:wght@500;600;700&family=Mukta:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+
+<!-- The station sign: the live prediction -->
+<header class="sign">
+  <div class="board">
+    <div class="answer">
+      <h1>How late will the train be?</h1>
+      <p class="station"><span lang="hi">अगला स्टेशन</span> Next station</p>
+      <p class="result" aria-live="polite"><span id="delay">0</span> <span id="unit">min late</span></p>
+      <p id="reason"></p>
+    </div>
+
+    <form class="controls" id="controls">
+      <label>Late at the last stop <output id="prev_delay_text"></output>
+        <input type="range" id="prev_delay" min="0" max="240" value="40"></label>
+      <label>Scheduled time to the next stop <output id="gap_min_text"></output>
+        <input type="range" id="gap_min" min="3" max="150" value="45"></label>
+      <label>Stops left after the next one <output id="stops_left_text"></output>
+        <input type="range" id="stops_left" min="0" max="40" value="0"></label>
+      <label>Due at <output id="sched_hour_text"></output>
+        <input type="range" id="sched_hour" min="0" max="23" value="18"></label>
+
+      <div class="selects">
+        <label>Train type <select id="category"></select></label>
+        <label>Railway zone <select id="zone"></select></label>
+        <label>Day <select id="sched_dow"></select></label>
+        <label>Month <select id="sched_month"></select></label>
+      </div>
+      <label>Stop number <output id="seq_text"></output>
+        <input type="range" id="seq" min="2" max="45" value="12"></label>
+    </form>
+  </div>
+
+  <!-- The train. Its colours follow the train type, and the signal follows the prediction. -->
+  <svg class="scene" id="scene" viewBox="0 0 1600 230" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A train waiting at a signal">
+    <defs>
+      <g id="coach">
+        <rect x="3" y="14" width="284" height="78" rx="9" fill="var(--body)"/>
+        <path d="M12 14h266q9 0 9 9H3q0-9 9-9z" fill="#fff" opacity=".28"/>
+        <rect x="3" y="36" width="284" height="27" fill="var(--band)"/>
+        <rect x="3" y="79" width="284" height="13" fill="#000" opacity=".22"/>
+        <g fill="#14233b">
+          <rect x="44" y="40" width="24" height="18" rx="3"/><rect x="74" y="40" width="24" height="18" rx="3"/>
+          <rect x="104" y="40" width="24" height="18" rx="3"/><rect x="134" y="40" width="24" height="18" rx="3"/>
+          <rect x="164" y="40" width="24" height="18" rx="3"/><rect x="194" y="40" width="24" height="18" rx="3"/>
+          <rect x="224" y="40" width="24" height="18" rx="3"/>
+        </g>
+        <g fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2"><rect x="14" y="30" width="20" height="58" rx="3"/><rect x="257" y="30" width="20" height="58" rx="3"/></g>
+        <g class="wheels"><rect x="30" y="92" width="70" height="8"/><rect x="190" y="92" width="70" height="8"/>
+          <circle cx="46" cy="104" r="11"/><circle cx="84" cy="104" r="11"/><circle cx="206" cy="104" r="11"/><circle cx="244" cy="104" r="11"/></g>
+      </g>
+    </defs>
+
+    <path d="M0 150Q200 70 430 118T860 96T1260 122T1600 84V230H0z" fill="#f3ad00"/>
+    <path d="M0 176Q260 112 560 152T1120 138T1600 150V230H0z" fill="#e59a00"/>
+
+    <g stroke="#161616" fill="none">
+      <path d="M0 34H1600" stroke-width="2"/>
+      <path d="M150 206V22M150 34h46M650 206V22M650 34h46M1150 206V22M1150 34h46M1500 206V22M1500 34h46" stroke-width="5"/>
+    </g>
+
+    <rect y="206" width="1600" height="24" fill="#161616"/>
+    <rect y="200" width="1600" height="6" fill="#8a8f98"/>
+
+    <use href="#coach" x="-250" y="85"/><use href="#coach" x="44" y="85"/><use href="#coach" x="338" y="85"/>
+    <g transform="translate(632 85)">
+      <path d="M96 14L132-16L106-49M88-51h36" fill="none" stroke="#161616" stroke-width="4"/>
+      <path d="M3 92V24q0-10 10-10H168q14 0 21 12l24 42q6 10 6 24z" fill="var(--body)"/>
+      <path d="M3 36H195l15 27H3z" fill="var(--band)"/>
+      <path d="M160 22h10q8 0 12 8l13 24h-35z" fill="#14233b"/>
+      <path d="M3 79H217q2 6 2 13H3z" fill="#000" opacity=".22"/>
+      <g fill="#14233b"><rect x="24" y="41" width="34" height="16" rx="3"/><rect x="70" y="41" width="34" height="16" rx="3"/></g>
+      <circle cx="207" cy="72" r="6" fill="#fff"/>
+      <g class="wheels"><rect x="24" y="92" width="72" height="8"/><rect x="124" y="92" width="72" height="8"/>
+        <circle cx="40" cy="104" r="11"/><circle cx="80" cy="104" r="11"/><circle cx="140" cy="104" r="11"/><circle cx="180" cy="104" r="11"/></g>
+    </g>
+
+    <g id="signal">
+      <rect x="919" y="120" width="8" height="82" fill="#161616"/>
+      <rect x="898" y="44" width="50" height="112" rx="14" fill="#161616"/>
+      <circle class="lamp red" cx="923" cy="66" r="13"/>
+      <circle class="lamp amber" cx="923" cy="100" r="13"/>
+      <circle class="lamp green" cx="923" cy="134" r="13"/>
+    </g>
+  </svg>
+</header>
+
+<main>
+  <!-- The delay clock -->
+  <section class="night">
+    <div class="wrap two">
+      <div>
+        <h2>Trains run latest at 2 in the morning</h2>
+        <p>Delays build up during the day. Trains due around 2 AM are 38 minutes late on average. By 7 AM it is down to 23 minutes, the best time of the day.</p>
+        <p>Point at the clock to see any other hour.</p>
+        <details><summary>Show all 24 hours</summary><div class="scroll" id="hourTable"></div></details>
+      </div>
+      <svg id="clock" viewBox="0 0 520 520" role="img" aria-label="Average delay for each hour of the day, drawn around a station clock"></svg>
+    </div>
+  </section>
+
+  <!-- Catching up before the last stop -->
+  <section>
+    <div class="wrap">
+      <div class="lead">
+        <h2>Trains catch up just before the last stop</h2>
+        <p>At most stops a train loses another minute or two. Before its last stop it wins back about 15 minutes on average, because the timetable keeps spare time there. 85% of trains make up time on that last stretch.</p>
+      </div>
+      <div class="columns" id="stopsChart" role="img" aria-label="Average change in delay since the last stop, by number of stops left"></div>
+      <p class="caption">Average change in delay since the last stop, in minutes, by how many stops are left</p>
+    </div>
+  </section>
+
+  <!-- Train types and zones -->
+  <section class="rule">
+    <div class="wrap">
+      <h2>Vande Bharat and Shatabdi trains are the most punctual</h2>
+      <div class="two top">
+        <div><h3>Average delay by train type, in minutes</h3><div class="bars" id="typeChart"></div>
+          <p class="note">Superfast trains run latest, 39 minutes on average. Among the zones, Western Railway has the shortest delays and East Coast Railway the longest.</p></div>
+        <div><h3>Average delay by railway zone, in minutes</h3><div class="bars" id="zoneChart"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How good is the model -->
+  <section class="score">
+    <div class="wrap">
+      <div class="two top">
+        <div>
+          <h2>The prediction is off by about <span id="testError"></span> minutes</h2>
+          <p>We tested the network on <strong id="testTrains"></strong> trains it had never seen. Guessing “the same delay as the last stop” is off by <span id="guessError"></span> minutes, and that is a hard guess to beat.</p>
+          <p class="facts"><strong id="within5"></strong> of predictions are within 5 minutes, and <strong id="within10"></strong> are within 10.</p>
+        </div>
+        <div>
+          <h3>Average error of each model while choosing the best one, in minutes</h3>
+          <div class="bars" id="modelChart"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it was made -->
+  <section>
+    <div class="wrap two top">
+      <div>
+        <h2>How it was made</h2>
+        <ol>
+          <li><strong>Prepare the data.</strong> Take 30,000 real journeys and work out how late each train was at its previous stop.</li>
+          <li><strong>Explore it.</strong> Find out when, where and why trains run late.</li>
+          <li><strong>Train the networks.</strong> Train three small neural networks in PyTorch, then keep the one with the lowest error.</li>
+        </ol>
+        <p>The network runs inside this page, so nothing you enter leaves your device.</p>
+      </div>
+      <div>
+        <h2>What it cannot do</h2>
+        <ul>
+          <li>It does not see live trains. You enter the delay at the last stop yourself.</li>
+          <li>It cannot foresee sudden trouble, such as fog, an accident or a signal failure.</li>
+          <li>Some train types, such as Garib Rath and Shatabdi, have few examples, so those predictions are less certain.</li>
+          <li>It is a student project. Use the official railway enquiry service to plan a trip.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>RailSmart DelayNet</strong></p>
+    <p>Data: <a href="https://huggingface.co/datasets/pjay-in/indian-railways-delays">Indian Railways train delays</a> by pjay-in, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We used a sample of 30,000 journeys from February 2025 to February 2026.</p>
+  </div>
+</footer>
+
+<script src="web/data.js"></script>
+<script src="web/script.js"></script>
+</body>
+</html>
